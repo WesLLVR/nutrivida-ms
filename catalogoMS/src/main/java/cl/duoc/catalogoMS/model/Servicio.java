@@ -32,6 +32,7 @@ public class Servicio {
     @Column(nullable = false, length = 300)
     private String descripcion;
 
+    @Column(length = 1000)
     private String imagen;
 
     @Column(nullable = false)

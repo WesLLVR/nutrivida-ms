@@ -57,7 +57,7 @@ public class NutricionistaController {
         try {
             return ResponseEntity.status(201).body(service.guardar(nutricionista));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("mensaje", "Datos inválidos o correo repetido"));
+            return ResponseEntity.badRequest().body(Map.of("mensaje", e.getMessage()));
         }
     }
 
@@ -70,6 +70,8 @@ public class NutricionistaController {
         }
         try {
             return ResponseEntity.ok(service.actualizar(id, nutricionista));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.status(404).body(Map.of("mensaje", e.getMessage()));
         }

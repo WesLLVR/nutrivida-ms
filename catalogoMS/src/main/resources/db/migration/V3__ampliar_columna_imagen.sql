@@ -1,0 +1,1 @@
+ALTER TABLE servicio MODIFY imagen VARCHAR(1000);

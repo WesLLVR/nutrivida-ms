@@ -12,4 +12,6 @@ public interface NutricionistaRepository extends JpaRepository<Nutricionista, In
 
     Optional<Nutricionista> findByCorreo(String correo);
 
+    Optional<Nutricionista> findByCodigo(String codigo);
+
 }

@@ -19,6 +19,9 @@ public class MensajeService {
         if (mensaje.getNombre() == null || mensaje.getNombre().isBlank()) {
             throw new IllegalArgumentException("Debe ingresar su nombre");
         }
+        if (mensaje.getNombre().length() > 100) {
+            throw new IllegalArgumentException("El nombre no puede superar los 100 caracteres");
+        }
         if (mensaje.getCorreo() == null || !mensaje.getCorreo().matches("^[^@\\s]+@[^@\\s]+\\.[a-zA-Z]{2,}$")) {
             throw new IllegalArgumentException("Ingrese un correo válido");
         }

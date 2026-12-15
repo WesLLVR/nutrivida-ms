@@ -1,9 +1,14 @@
 package cl.duoc.catalogoMS.service;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import cl.duoc.catalogoMS.model.Servicio;
 import cl.duoc.catalogoMS.model.TipoServicio;
@@ -18,6 +23,12 @@ public class ServicioService {
 
     @Autowired
     private TipoServicioRepository tipoRepository;
+
+    @Value("${imagenes.carpeta}")
+    private String carpetaImagenes;
+
+    @Value("${imagenes.url}")
+    private String urlImagenes;
 
     public List<Servicio> listar() {
         return servicioRepository.findAll();
@@ -66,6 +77,48 @@ public class ServicioService {
         }
 
         return servicioRepository.save(servicio);
+    }
+
+    public Servicio guardarImagen(Integer id, MultipartFile archivo) throws IOException {
+        Servicio servicio = buscarPorId(id);
+        if (archivo == null || archivo.isEmpty()) {
+            throw new IllegalArgumentException("Debe seleccionar una imagen");
+        }
+
+        String extension = extensionImagen(archivo.getContentType());
+        String nombreArchivo = servicio.getCodigo() + "-" + System.currentTimeMillis() + "." + extension;
+
+        Path carpeta = Path.of(carpetaImagenes);
+        Files.createDirectories(carpeta);
+        Files.write(carpeta.resolve(nombreArchivo), archivo.getBytes());
+
+        servicio.setImagen(urlImagenes + nombreArchivo);
+        return servicioRepository.save(servicio);
+    }
+
+    public byte[] leerImagen(String nombreArchivo) throws IOException {
+        Path carpeta = Path.of(carpetaImagenes).toAbsolutePath().normalize();
+        Path archivo = carpeta.resolve(nombreArchivo).normalize();
+        if (!archivo.startsWith(carpeta) || !Files.exists(archivo)) {
+            throw new RuntimeException("Imagen no encontrada");
+        }
+        return Files.readAllBytes(archivo);
+    }
+
+    private String extensionImagen(String tipo) {
+        if ("image/png".equals(tipo)) {
+            return "png";
+        }
+        if ("image/jpeg".equals(tipo)) {
+            return "jpg";
+        }
+        if ("image/webp".equals(tipo)) {
+            return "webp";
+        }
+        if ("image/gif".equals(tipo)) {
+            return "gif";
+        }
+        throw new IllegalArgumentException("Formato no permitido. Use una imagen JPG, PNG, WEBP o GIF");
     }
 
     public void eliminar(Integer id) {

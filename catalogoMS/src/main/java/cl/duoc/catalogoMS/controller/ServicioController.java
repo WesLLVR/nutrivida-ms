@@ -4,8 +4,11 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import cl.duoc.catalogoMS.model.Servicio;
 import cl.duoc.catalogoMS.model.TipoServicio;
@@ -79,6 +82,33 @@ public class ServicioController {
             return ResponseEntity.ok(service.actualizar(id, servicio));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("mensaje", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(404).body(Map.of("mensaje", e.getMessage()));
+        }
+    }
+
+    @PostMapping(value = "/servicios/{id}/imagen", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Subir la imagen de un servicio desde el computador (Administrador)")
+    public ResponseEntity<?> subirImagen(@PathVariable Integer id, @RequestParam("archivo") MultipartFile archivo,
+            HttpServletRequest request) {
+        if (!Permisos.tieneRol(request, "ADMINISTRADOR")) {
+            return sinPermiso();
+        }
+        try {
+            return ResponseEntity.ok(service.guardarImagen(id, archivo));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(404).body(Map.of("mensaje", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/servicios/imagenes/{nombreArchivo}")
+    @Operation(summary = "Ver una imagen subida (público)")
+    public ResponseEntity<?> verImagen(@PathVariable String nombreArchivo) {
+        try {
+            MediaType tipo = MediaTypeFactory.getMediaType(nombreArchivo).orElse(MediaType.IMAGE_JPEG);
+            return ResponseEntity.ok().contentType(tipo).body(service.leerImagen(nombreArchivo));
         } catch (Exception e) {
             return ResponseEntity.status(404).body(Map.of("mensaje", e.getMessage()));
         }

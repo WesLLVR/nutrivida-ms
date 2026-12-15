@@ -8,6 +8,8 @@ spring:
     hibernate:
       ddl-auto: create-drop
     show-sql: false
+  flyway:
+    enabled: false
   cloud:
     discovery:
       enabled: false
@@ -17,6 +19,10 @@ eureka:
     enabled: false
     register-with-eureka: false
     fetch-registry: false
+
+imagenes:
+  carpeta: target/imagenes-prueba
+  url: http://localhost:8080/api/v1/servicios/imagenes/
 
 jwt:
   secreto: NutriVidaClaveSecretaParaFirmarTokens2026

@@ -1,0 +1,8 @@
+CREATE TABLE mensaje (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nombre VARCHAR(255) NOT NULL,
+    correo VARCHAR(255) NOT NULL,
+    mensaje VARCHAR(500) NOT NULL,
+    fecha DATETIME(6) NOT NULL,
+    leido BIT(1) NOT NULL
+);

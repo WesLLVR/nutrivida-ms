@@ -4,14 +4,19 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import cl.duoc.catalogoMS.model.Servicio;
 import cl.duoc.catalogoMS.model.TipoServicio;
@@ -78,5 +83,30 @@ class ServicioServiceTest {
         Exception e = assertThrows(RuntimeException.class, () -> servicioService.buscarPorCodigo("XX999"));
 
         assertEquals("Servicio no encontrado", e.getMessage());
+    }
+
+    @Test
+    void guardarImagen_conUnaImagenPng_debeGuardarElArchivoYLaUrl(@TempDir Path carpeta) throws Exception {
+        ReflectionTestUtils.setField(servicioService, "carpetaImagenes", carpeta.toString());
+        ReflectionTestUtils.setField(servicioService, "urlImagenes", "http://localhost:8080/api/v1/servicios/imagenes/");
+        Servicio servicio = crearServicio(15000);
+        when(servicioRepository.findById(1)).thenReturn(Optional.of(servicio));
+        when(servicioRepository.save(any(Servicio.class))).thenAnswer(invocacion -> invocacion.getArgument(0));
+        MockMultipartFile archivo = new MockMultipartFile("archivo", "foto.png", "image/png", new byte[] { 1, 2, 3 });
+
+        Servicio resultado = servicioService.guardarImagen(1, archivo);
+
+        assertTrue(resultado.getImagen().startsWith("http://localhost:8080/api/v1/servicios/imagenes/TG004-"));
+        assertTrue(resultado.getImagen().endsWith(".png"));
+        assertEquals(1, Files.list(carpeta).count());
+    }
+
+    @Test
+    void guardarImagen_conUnArchivoQueNoEsImagen_debeLanzarError() {
+        when(servicioRepository.findById(1)).thenReturn(Optional.of(crearServicio(15000)));
+        MockMultipartFile archivo = new MockMultipartFile("archivo", "datos.txt", "text/plain", new byte[] { 1 });
+
+        assertThrows(IllegalArgumentException.class, () -> servicioService.guardarImagen(1, archivo));
+        verify(servicioRepository, never()).save(any());
     }
 }
