@@ -117,6 +117,9 @@ public class VentaService {
             if (item.getCantidad() == null || item.getCantidad() < 1) {
                 throw new IllegalArgumentException("La cantidad debe ser al menos 1");
             }
+            if (item.getCantidad() > 10) {
+                throw new IllegalArgumentException("No se pueden comprar más de 10 unidades de un mismo servicio");
+            }
         }
         if (datos.getNombre() == null || datos.getNombre().isBlank()
                 || datos.getRun() == null || datos.getCorreo() == null) {

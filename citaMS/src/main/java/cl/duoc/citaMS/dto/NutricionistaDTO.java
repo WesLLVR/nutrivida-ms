@@ -11,4 +11,6 @@ public class NutricionistaDTO {
     private String nombre;
     private String especialidad;
     private String correo;
+    private String diasAtencion;
+    private String horario;
 }

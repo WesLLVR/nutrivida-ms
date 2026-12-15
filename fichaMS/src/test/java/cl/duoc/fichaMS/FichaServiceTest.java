@@ -83,4 +83,14 @@ class FichaServiceTest {
         assertThrows(SecurityException.class,
                 () -> fichaService.actualizar(1, ficha, "felipe.araya@nutrivida.cl"));
     }
+
+    @Test
+    void crear_conFechaFutura_debeLanzarError() {
+        Ficha ficha = new Ficha(null, 2, null, LocalDate.now().plusDays(5), 70.0, 1.60, 90.0, null, "Control", "Plan");
+
+        Exception e = assertThrows(IllegalArgumentException.class,
+                () -> fichaService.crear(ficha, "carolina.fuentes@nutrivida.cl"));
+
+        assertEquals("La fecha de la ficha no puede ser futura", e.getMessage());
+    }
 }

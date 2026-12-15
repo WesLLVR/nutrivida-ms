@@ -1,6 +1,7 @@
 package cl.duoc.citaMS.service;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -36,13 +37,13 @@ public class CitaService {
         if (datos.getNutricionistaId() == null || datos.getMotivo() == null || datos.getMotivo().isBlank()) {
             throw new IllegalArgumentException("Debe elegir un nutricionista e indicar el motivo");
         }
-        validarHorario(datos.getNutricionistaId(), datos.getFecha(), datos.getHora());
-
-        try {
-            catalogoClient.obtenerNutricionista(datos.getNutricionistaId());
-        } catch (Exception e) {
-            throw new IllegalArgumentException("El nutricionista no existe");
+        if (datos.getMotivo().length() > 300) {
+            throw new IllegalArgumentException("El motivo no puede tener más de 300 caracteres");
         }
+        validarFechaYHora(datos.getFecha(), datos.getHora());
+        NutricionistaDTO nutricionista = buscarNutricionista(datos.getNutricionistaId());
+        validarHorario(nutricionista, datos.getFecha(), datos.getHora());
+        validarPaciente(pacienteId, datos.getFecha(), datos.getHora());
 
         Cita cita = new Cita(null, pacienteId, datos.getNutricionistaId(), datos.getFecha(),
                 datos.getHora(), datos.getMotivo(), PENDIENTE);
@@ -103,6 +104,9 @@ public class CitaService {
         if (cita.getEstado().equals(CANCELADA)) {
             throw new IllegalArgumentException("La cita ya está cancelada");
         }
+        if (cita.getFecha().isBefore(LocalDate.now())) {
+            throw new IllegalArgumentException("No se puede cancelar una cita que ya pasó");
+        }
 
         cita.setEstado(CANCELADA);
         return citaRepository.save(cita);
@@ -118,7 +122,16 @@ public class CitaService {
         if (cita.getEstado().equals(CANCELADA)) {
             throw new IllegalArgumentException("No se puede reprogramar una cita cancelada");
         }
-        validarHorario(cita.getNutricionistaId(), fecha, hora);
+        if (cita.getFecha().isBefore(LocalDate.now())) {
+            throw new IllegalArgumentException("No se puede reprogramar una cita que ya pasó");
+        }
+        if (cita.getFecha().equals(fecha) && cita.getHora().equals(hora)) {
+            throw new IllegalArgumentException("La cita ya está en esa fecha y hora");
+        }
+        validarFechaYHora(fecha, hora);
+        NutricionistaDTO nutricionista = buscarNutricionista(cita.getNutricionistaId());
+        validarHorario(nutricionista, fecha, hora);
+        validarPaciente(cita.getPacienteId(), fecha, hora);
 
         cita.setFecha(fecha);
         cita.setHora(hora);
@@ -138,19 +151,87 @@ public class CitaService {
                 .orElseThrow(() -> new RuntimeException("Cita no encontrada"));
     }
 
-    private void validarHorario(Integer nutricionistaId, LocalDate fecha, String hora) {
+    private void validarFechaYHora(LocalDate fecha, String hora) {
         if (fecha == null || hora == null) {
             throw new IllegalArgumentException("Debe indicar fecha y hora");
         }
         if (fecha.isBefore(LocalDate.now())) {
             throw new IllegalArgumentException("La fecha no puede ser anterior a hoy");
         }
-        if (!hora.matches("^([01][0-9]|2[0-3]):[0-5][0-9]$")) {
-            throw new IllegalArgumentException("La hora debe tener el formato HH:mm");
+        if (fecha.isAfter(LocalDate.now().plusDays(90))) {
+            throw new IllegalArgumentException("Solo se pueden pedir citas hasta 90 días hacia adelante");
         }
-        if (citaRepository.existsByNutricionistaIdAndFechaAndHoraAndEstadoNot(nutricionistaId, fecha, hora, CANCELADA)) {
+        if (!hora.matches("^([01][0-9]|2[0-3]):00$")) {
+            throw new IllegalArgumentException("La hora debe ser una hora exacta, por ejemplo 10:00");
+        }
+        if (fecha.equals(LocalDate.now()) && !LocalTime.parse(hora).isAfter(LocalTime.now())) {
+            throw new IllegalArgumentException("Esa hora ya pasó, elija una hora más tarde");
+        }
+    }
+
+    private NutricionistaDTO buscarNutricionista(Integer id) {
+        try {
+            return catalogoClient.obtenerNutricionista(id);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("El nutricionista no existe");
+        }
+    }
+
+    private void validarHorario(NutricionistaDTO nutricionista, LocalDate fecha, String hora) {
+        if (!atiendeEseDia(nutricionista.getDiasAtencion(), fecha)) {
+            throw new IllegalArgumentException(nutricionista.getNombre() + " no atiende ese día. Atiende: "
+                    + nutricionista.getDiasAtencion());
+        }
+        if (!dentroDelHorario(nutricionista.getHorario(), hora)) {
+            throw new IllegalArgumentException("La hora está fuera del horario de atención (" + nutricionista.getHorario() + ")");
+        }
+        if (citaRepository.existsByNutricionistaIdAndFechaAndHoraAndEstadoNot(nutricionista.getId(), fecha, hora, CANCELADA)) {
             throw new IllegalArgumentException("El nutricionista ya tiene una cita en ese horario");
         }
+    }
+
+    private void validarPaciente(Integer pacienteId, LocalDate fecha, String hora) {
+        if (citaRepository.existsByPacienteIdAndFechaAndHoraAndEstadoNot(pacienteId, fecha, hora, CANCELADA)) {
+            throw new IllegalArgumentException("Ya tienes otra cita a esa misma fecha y hora");
+        }
+    }
+
+    public boolean atiendeEseDia(String diasAtencion, LocalDate fecha) {
+        String[] dias = { "lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo" };
+        String texto = sinTildes(diasAtencion);
+        int dia = fecha.getDayOfWeek().getValue() - 1;
+
+        for (int inicio = 0; inicio < dias.length; inicio++) {
+            for (int fin = 0; fin < dias.length; fin++) {
+                if (texto.contains(dias[inicio] + " a " + dias[fin])) {
+                    return dia >= inicio && dia <= fin;
+                }
+            }
+        }
+        for (String nombre : dias) {
+            if (texto.contains(nombre)) {
+                return texto.contains(dias[dia]);
+            }
+        }
+        return true;
+    }
+
+    public boolean dentroDelHorario(String horario, String hora) {
+        if (horario == null || !horario.matches("^\\d{2}:00 a \\d{2}:00$")) {
+            return true;
+        }
+        int inicio = Integer.parseInt(horario.substring(0, 2));
+        int fin = Integer.parseInt(horario.substring(8, 10));
+        int pedida = Integer.parseInt(hora.substring(0, 2));
+        return pedida >= inicio && pedida < fin;
+    }
+
+    private String sinTildes(String texto) {
+        if (texto == null) {
+            return "";
+        }
+        return texto.toLowerCase().replace("á", "a").replace("é", "e").replace("í", "i")
+                .replace("ó", "o").replace("ú", "u");
     }
 
     private boolean puedeVer(Cita cita, String rol, Integer usuarioId, String correo) {

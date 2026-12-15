@@ -75,4 +75,14 @@ class VentaServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> ventaService.comprar(2, compra));
     }
+
+    @Test
+    void comprar_conMasDeDiezUnidades_debeLanzarError() {
+        CompraDTO compra = crearCompra("4111111111111111");
+        compra.setItems(List.of(new ItemDTO("CN001", 50)));
+
+        Exception e = assertThrows(IllegalArgumentException.class, () -> ventaService.comprar(2, compra));
+
+        assertEquals("No se pueden comprar más de 10 unidades de un mismo servicio", e.getMessage());
+    }
 }

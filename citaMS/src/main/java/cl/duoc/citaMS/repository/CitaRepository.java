@@ -20,4 +20,7 @@ public interface CitaRepository extends JpaRepository<Cita, Integer> {
     boolean existsByNutricionistaIdAndFechaAndHoraAndEstadoNot(Integer nutricionistaId, LocalDate fecha,
             String hora, String estado);
 
+    boolean existsByPacienteIdAndFechaAndHoraAndEstadoNot(Integer pacienteId, LocalDate fecha, String hora,
+            String estado);
+
 }

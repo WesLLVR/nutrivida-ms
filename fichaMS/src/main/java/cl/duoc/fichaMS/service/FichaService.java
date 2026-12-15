@@ -1,5 +1,6 @@
 package cl.duoc.fichaMS.service;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -100,11 +101,23 @@ public class FichaService {
         if (ficha.getPacienteId() == null || ficha.getFecha() == null) {
             throw new IllegalArgumentException("Debe indicar el paciente y la fecha");
         }
+        if (ficha.getFecha().isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("La fecha de la ficha no puede ser futura");
+        }
         if (ficha.getPeso() == null || ficha.getPeso() < 2 || ficha.getPeso() > 300) {
             throw new IllegalArgumentException("El peso debe estar entre 2 y 300 kg");
         }
         if (ficha.getTalla() == null || ficha.getTalla() < 0.4 || ficha.getTalla() > 2.5) {
             throw new IllegalArgumentException("La talla debe estar entre 0,40 y 2,50 metros");
+        }
+        if (ficha.getCintura() != null && (ficha.getCintura() < 30 || ficha.getCintura() > 250)) {
+            throw new IllegalArgumentException("La cintura debe estar entre 30 y 250 cm");
+        }
+        if (ficha.getObservaciones() != null && ficha.getObservaciones().length() > 500) {
+            throw new IllegalArgumentException("Las observaciones no pueden superar los 500 caracteres");
+        }
+        if (ficha.getPlanAlimenticio() != null && ficha.getPlanAlimenticio().length() > 1000) {
+            throw new IllegalArgumentException("El plan alimenticio no puede superar los 1000 caracteres");
         }
     }
 
