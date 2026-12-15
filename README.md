@@ -4,7 +4,7 @@ Backend de la Clínica Nutricional NutriVida (Temuco), construido con Spring Boo
 
 ## Contexto del proyecto
 
-El sistema permite que los pacientes revisen el catálogo de servicios, compren servicios y obtengan su boleta, pidan citas con un nutricionista y revisen su progreso. Los nutricionistas confirman sus citas y registran las fichas de control de sus pacientes. El administrador gestiona usuarios, servicios, citas, ventas y los mensajes que llegan desde el formulario de contacto.
+El sistema permite que los pacientes revisen el catálogo de servicios, compren servicios y obtengan su boleta, pidan citas con un nutricionista y revisen su progreso. Los nutricionistas confirman sus citas y registran las fichas de control de sus pacientes. El administrador gestiona usuarios, nutricionistas, servicios, citas, ventas y los mensajes que llegan desde el formulario de contacto.
 
 ## Integrantes
 
@@ -17,6 +17,7 @@ El sistema permite que los pacientes revisen el catálogo de servicios, compren 
 - Java 17 y Spring Boot 3.2.5
 - Spring Cloud 2023.0.1 (Eureka, Gateway y OpenFeign)
 - Spring Data JPA con MySQL (XAMPP)
+- Flyway para crear las tablas y cargar los datos de ejemplo (migraciones SQL)
 - Lombok
 - springdoc-openapi (Swagger)
 - spring-security-crypto (BCrypt para las contraseñas)
@@ -77,7 +78,7 @@ http://localhost:8080/api/v1/contactos
 
 | Rol | Puede |
 |---|---|
-| ADMINISTRADOR | CRUD de usuarios y servicios, ver y gestionar todas las citas, ventas y mensajes |
+| ADMINISTRADOR | CRUD de usuarios, nutricionistas y servicios, ver y gestionar todas las citas, ventas y mensajes |
 | NUTRICIONISTA | Ver y confirmar sus citas, crear y editar las fichas de sus pacientes |
 | PACIENTE | Comprar servicios, pedir, cancelar y reprogramar sus citas, ver sus fichas y compras |
 
@@ -97,6 +98,8 @@ http://localhost:8086/swagger-ui.html   (contactoMS)
 Para probar las rutas protegidas en Swagger: hacer login en usuarioMS, copiar el `token` de la respuesta, presionar **Authorize** y pegarlo.
 
 ## Instrucciones de ejecución
+
+Se necesita JDK 17 o superior (probado con 17, 21 y 25), XAMPP con MySQL y Node.js para el frontend.
 
 Encender MySQL desde XAMPP. Las bases de datos se crean solas por `createDatabaseIfNotExist=true`, pero también se pueden crear a mano:
 
@@ -123,7 +126,33 @@ Cada uno se levanta desde su carpeta con:
 ./mvnw spring-boot:run
 ```
 
-Las tablas se crean automáticamente con `spring.jpa.hibernate.ddl-auto=update`. Los datos de ejemplo se cargan con el `DataLoader` de cada microservicio.
+Las bases de datos se crean solas (`createDatabaseIfNotExist=true`). Las tablas y los datos de ejemplo los crea **Flyway** con los scripts de `src/main/resources/db/migration` de cada microservicio:
+
+| Microservicio | Migraciones |
+|---|---|
+| usuarioMS | V1__crear_tablas.sql, V2__insertar_datos.sql |
+| catalogoMS | V1__crear_tablas.sql, V2__insertar_datos.sql, V3__ampliar_columna_imagen.sql, V4__imagen_distinta_por_servicio.sql |
+| citaMS | V1__crear_tablas.sql, V2__insertar_datos.sql |
+| fichaMS | V1__crear_tablas.sql, V2__insertar_datos.sql |
+| ventaMS | V1__crear_tablas.sql |
+| contactoMS | V1__crear_tablas.sql |
+
+Flyway guarda las migraciones ya aplicadas en la tabla `flyway_schema_history` de cada base de datos. Hibernate solo valida que las entidades coincidan con las tablas (`ddl-auto: validate`). Si la base ya existía de una versión anterior, `baseline-on-migrate` la toma como punto de partida sin borrar los datos.
+
+### Imágenes de los servicios
+
+La imagen de un servicio se puede indicar como URL en el campo `imagen` (POST o PUT de `/api/v1/servicios`) o subir desde el computador con `POST /api/v1/servicios/{id}/imagen` (archivo JPG, PNG, WEBP o GIF de hasta 5 MB). Las imágenes subidas quedan en la carpeta `imagenes` y se ven en `http://localhost:8080/api/v1/servicios/imagenes/{archivo}`.
+
+### Reglas de negocio principales
+
+- **usuarioMS:** RUN y correo únicos, contraseña de 4 a 10 caracteres cifrada con BCrypt, una cuenta desactivada no inicia sesión y siempre debe quedar al menos un administrador activo.
+- **catalogoMS:** código de servicio único, precio mayor que cero; los días de atención de un nutricionista deben nombrar días de la semana y su horario va con el formato `09:00 a 17:00`.
+- **citaMS:** la fecha va desde hoy hasta 90 días más; el nutricionista debe atender ese día y la hora debe ser exacta, estar dentro de su horario y no haber pasado; el motivo tiene máximo 300 caracteres; no puede haber dos citas a la misma hora para el mismo nutricionista ni para el mismo paciente; una cita pasada no se cancela ni se reprograma.
+- **fichaMS:** el IMC se calcula en el backend; peso de 2 a 300 kg, talla de 0,40 a 2,50 m, cintura de 30 a 250 cm y fecha que no sea futura.
+- **ventaMS:** el precio se toma de catalogoMS, máximo 10 unidades por servicio, cuotas de 1 a 12 solo con crédito y la tarjeta se guarda oculta.
+- **contactoMS:** nombre de máximo 100 caracteres, correo válido y mensaje de máximo 500 caracteres.
+
+Si una regla no se cumple, la API responde 400 con un JSON `{"mensaje": "..."}` que el frontend muestra al usuario.
 
 ### Usuarios de prueba
 
@@ -146,8 +175,10 @@ Desde la carpeta de cada microservicio:
 ./mvnw test
 ```
 
+Son 61 pruebas con JUnit 5 y Mockito (capa service de cada microservicio y una prueba de arranque por proyecto). Todas pasan.
+
 ### Verificación
 
 - Panel de Eureka: `http://localhost:8761`
 - Documentación Swagger de cada microservicio
-- Frontend: `http://localhost:5173` (repositorio nutrivida-frontend)
+- Frontend: `http://localhost:5173` (repositorio nutrivida-react)

@@ -105,7 +105,9 @@ public class UsuarioController {
             return sinPermiso();
         }
         try {
-            return ResponseEntity.ok(service.cambiarEstado(id));
+            return ResponseEntity.ok(service.cambiarEstado(id, Permisos.usuarioId(request)));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.status(404).body(Map.of("mensaje", e.getMessage()));
         }
@@ -118,8 +120,10 @@ public class UsuarioController {
             return sinPermiso();
         }
         try {
-            service.eliminar(id);
+            service.eliminar(id, Permisos.usuarioId(request));
             return ResponseEntity.noContent().build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.status(404).body(Map.of("mensaje", e.getMessage()));
         }

@@ -16,4 +16,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Integer> {
 
     boolean existsByRun(String run);
 
+    Optional<Usuario> findByRun(String run);
+
+    long countByRolNombreAndActivoTrue(String nombreRol);
+
 }

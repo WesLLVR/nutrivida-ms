@@ -117,6 +117,16 @@ public class UsuarioService {
                 throw new IllegalArgumentException("El correo ya está registrado");
             }
         });
+        usuarioRepository.findByRun(datos.getRun()).ifPresent(otro -> {
+            if (!otro.getId().equals(id)) {
+                throw new IllegalArgumentException("El RUN ya está registrado");
+            }
+        });
+
+        Rol rolNuevo = buscarRol(datos.getRol());
+        if (esUltimoAdministrador(usuario) && !rolNuevo.getNombre().equals("ADMINISTRADOR")) {
+            throw new IllegalArgumentException("Debe quedar al menos un administrador activo");
+        }
 
         usuario.setRun(datos.getRun());
         usuario.setNombre(datos.getNombre());
@@ -125,7 +135,7 @@ public class UsuarioService {
         usuario.setTelefono(datos.getTelefono());
         usuario.setDireccion(datos.getDireccion());
         usuario.setComuna(buscarComuna(datos.getComuna()));
-        usuario.setRol(buscarRol(datos.getRol()));
+        usuario.setRol(rolNuevo);
 
         if (datos.getClave() != null && !datos.getClave().isBlank()) {
             usuario.setClave(encriptador.encode(datos.getClave()));
@@ -134,17 +144,32 @@ public class UsuarioService {
         return usuarioRepository.save(usuario);
     }
 
-    public Usuario cambiarEstado(Integer id) {
+    public Usuario cambiarEstado(Integer id, Integer idSesion) {
         Usuario usuario = buscarPorId(id);
+        if (usuario.getId().equals(idSesion)) {
+            throw new IllegalArgumentException("No puedes desactivar tu propia cuenta");
+        }
+        if (esUltimoAdministrador(usuario)) {
+            throw new IllegalArgumentException("Debe quedar al menos un administrador activo");
+        }
         usuario.setActivo(!usuario.getActivo());
         return usuarioRepository.save(usuario);
     }
 
-    public void eliminar(Integer id) {
-        if (!usuarioRepository.existsById(id)) {
-            throw new RuntimeException("Usuario no encontrado");
+    public void eliminar(Integer id, Integer idSesion) {
+        Usuario usuario = buscarPorId(id);
+        if (usuario.getId().equals(idSesion)) {
+            throw new IllegalArgumentException("No puedes eliminar tu propia cuenta");
         }
-        usuarioRepository.deleteById(id);
+        if (esUltimoAdministrador(usuario)) {
+            throw new IllegalArgumentException("Debe quedar al menos un administrador activo");
+        }
+        usuarioRepository.delete(usuario);
+    }
+
+    private boolean esUltimoAdministrador(Usuario usuario) {
+        return usuario.getRol().getNombre().equals("ADMINISTRADOR") && usuario.getActivo()
+                && usuarioRepository.countByRolNombreAndActivoTrue("ADMINISTRADOR") <= 1;
     }
 
     private SesionDTO crearSesion(Usuario usuario) {

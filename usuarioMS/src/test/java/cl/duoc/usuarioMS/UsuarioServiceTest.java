@@ -115,8 +115,45 @@ class UsuarioServiceTest {
         when(usuarioRepository.findById(1)).thenReturn(Optional.of(crearUsuario(true)));
         when(usuarioRepository.save(any(Usuario.class))).thenAnswer(i -> i.getArgument(0));
 
-        Usuario resultado = usuarioService.cambiarEstado(1);
+        Usuario resultado = usuarioService.cambiarEstado(1, 5);
 
         assertFalse(resultado.getActivo());
+    }
+
+    private Usuario crearAdministrador() {
+        Usuario admin = crearUsuario(true);
+        admin.setRol(new Rol(1, "ADMINISTRADOR"));
+        return admin;
+    }
+
+    @Test
+    void cambiarEstado_deSuPropiaCuenta_debeLanzarError() {
+        when(usuarioRepository.findById(1)).thenReturn(Optional.of(crearAdministrador()));
+
+        Exception e = assertThrows(IllegalArgumentException.class, () -> usuarioService.cambiarEstado(1, 1));
+
+        assertEquals("No puedes desactivar tu propia cuenta", e.getMessage());
+    }
+
+    @Test
+    void eliminar_alUnicoAdministradorActivo_debeLanzarError() {
+        when(usuarioRepository.findById(1)).thenReturn(Optional.of(crearAdministrador()));
+        when(usuarioRepository.countByRolNombreAndActivoTrue("ADMINISTRADOR")).thenReturn(1L);
+
+        Exception e = assertThrows(IllegalArgumentException.class, () -> usuarioService.eliminar(1, 5));
+
+        assertEquals("Debe quedar al menos un administrador activo", e.getMessage());
+        verify(usuarioRepository, never()).delete(any());
+    }
+
+    @Test
+    void eliminar_aUnAdministradorCuandoHayOtro_debeEliminarlo() {
+        Usuario admin = crearAdministrador();
+        when(usuarioRepository.findById(1)).thenReturn(Optional.of(admin));
+        when(usuarioRepository.countByRolNombreAndActivoTrue("ADMINISTRADOR")).thenReturn(2L);
+
+        usuarioService.eliminar(1, 5);
+
+        verify(usuarioRepository).delete(admin);
     }
 }
